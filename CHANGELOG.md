@@ -18,6 +18,7 @@ It runs on Minecraft 26.4, 26.3, 26.2 and 26.1 (Fabric + Forge + NeoForge, Java 
 - Quick value changes: Ctrl+click flips true/false, Ctrl+scroll changes a number.
 - Safe saving: asks before saving a file with errors or a file something else changed, writes atomically, keeps line breaks, encoding and BOM as they were, and keeps the last 10 versions of each file in configeditor/backups.
 - Saving options.txt loads it into the game at once; saving a Mycel mod's config applies it at once.
+- options.txt: a missing or broken version line counts as an error, since the game cannot read the file without it.
 - Open files and their scroll positions stay when the editor is closed and opened again.
 - Shortcuts follow the keyboard layout on 26.3 and newer, so Ctrl+Z is undo on QWERTZ and AZERTY keyboards too.
 - Settings: monospace font (Unifont), show spaces and tabs, auto-close, backups, tab size, editor size.

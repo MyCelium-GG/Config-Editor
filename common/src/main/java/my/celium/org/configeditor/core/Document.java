@@ -191,12 +191,37 @@ public final class Document {
         return highlighting;
     }
 
+    /**
+     * The game's options.txt starts with version:<number>. Without it (or with a broken one) the game
+     * converts the file from the oldest format and fails, so it would not load any of it.
+     */
+    static Problem optionsVersion(List<String> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.startsWith("version:")) {
+                String value = line.substring("version:".length());
+                return value.matches("[0-9]{1,9}") ? null
+                        : Problem.error(i, 0, line.length(), "The version must stay a whole number, like version:4671. The game can't read options.txt without it.");
+            }
+        }
+        return Problem.error(0, 0, lines.isEmpty() ? 0 : lines.get(0).length(),
+                "The line version:<number> is missing. The game can't read options.txt without it; undo to get it back.");
+    }
+
     /** The problems, brought up to date with the text. */
     public List<Problem> problems() {
         if (checkedRevision != buffer.revision()) {
             checkedRevision = buffer.revision();
             try {
                 problems = buffer.lineCount() > 50_000 ? List.of() : syntax.check(buffer.lines());
+                if (path.getFileName() != null && path.getFileName().toString().equals("options.txt")) {
+                    Problem version = optionsVersion(buffer.lines());
+                    if (version != null) {
+                        List<Problem> all = new java.util.ArrayList<>(problems);
+                        all.add(0, version);
+                        problems = all;
+                    }
+                }
             } catch (RuntimeException | StackOverflowError e) {
                 problems = List.of();
             }

@@ -205,11 +205,7 @@ public final class EditorScreen extends CompatScreen {
         String which = dirty.size() == 1 ? dirty.get(0).doc.name() : dirty.size() + " files";
         dialog = new Dialog("Unsaved changes", List.of("You changed " + which + " without saving."),
                 List.of("Save all", "Don't save", "Cancel"),
-                List.of(() -> {
-                    if (saveAll()) {
-                        closeNow();
-                    }
-                }, () -> {
+                List.of(() -> saveAllChecked(this::closeNow), () -> {
                     for (Tab t : dirty) {
                         revert(t);
                     }
@@ -497,6 +493,29 @@ public final class EditorScreen extends CompatScreen {
         dialog = new Dialog("Save " + tab.doc.name() + "?", List.of("Your changes are lost if you don't save them."),
                 List.of("Save", "Don't save", "Cancel"),
                 List.of(() -> save(tab, remove), remove, () -> { }));
+    }
+
+    /** Save all, but ask first when a changed file still has mistakes, like a single save does. */
+    private void saveAllChecked(Runnable then) {
+        List<Tab> broken = TABS_OPEN.stream().filter(t -> t.doc.dirty() && t.doc.errorCount() > 0).toList();
+        Runnable write = () -> {
+            if (saveAll()) {
+                then.run();
+            }
+        };
+        if (broken.isEmpty()) {
+            write.run();
+            return;
+        }
+        Tab first = broken.get(0);
+        String which = broken.size() == 1 ? first.doc.name() + " has" : broken.size() + " files have";
+        dialog = new Dialog("Save with errors?", List.of(which + " mistakes the mod may not be able to read.",
+                "Many mods then reset the whole file to its defaults."),
+                List.of("Fix it first", "Save anyway"), List.of(() -> {
+                    activeIndex = TABS_OPEN.indexOf(first);
+                    focus = Focus.EDITOR;
+                    jumpToProblem(true);
+                }, write), 0);
     }
 
     private boolean saveAll() {
@@ -2138,9 +2157,7 @@ public final class EditorScreen extends CompatScreen {
         // Shortcuts that work everywhere in the editor.
         if (ctrl && sc == 's') {
             if (shift) {
-                if (saveAll()) {
-                    toast("All files saved.", t().ok());
-                }
+                saveAllChecked(() -> toast("All files saved.", t().ok()));
             } else {
                 save(activeTab(), null);
             }

@@ -128,4 +128,12 @@ class DocumentTest {
         assertTrue(tree.contains(dir.resolve("config/b.toml")));
         assertFalse(tree.contains(dir.resolve("../outside.toml")));
     }
+
+    @Test
+    void optionsTxtNeedsItsVersionLine() {
+        assertEquals(null, Document.optionsVersion(java.util.List.of("version:4671", "fov:0.0")));
+        assertTrue(Document.optionsVersion(java.util.List.of("fov:0.0")).isError());
+        assertTrue(Document.optionsVersion(java.util.List.of("version:-['", "fov:0.0")).isError());
+        assertTrue(Document.optionsVersion(java.util.List.of()).isError());
+    }
 }
