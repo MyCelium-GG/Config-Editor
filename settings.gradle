@@ -1,0 +1,77 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'Fabric'
+                    url = uri('https://maven.fabricmc.net')
+                }
+            }
+            filter {
+                includeGroupAndSubgroups('net.fabricmc')
+            }
+        }
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'Forge'
+                    url = uri('https://maven.minecraftforge.net')
+                }
+            }
+            filter {
+                includeGroupAndSubgroups('net.minecraftforge')
+            }
+        }
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'NeoForge'
+                    url = uri('https://maven.neoforged.net/releases')
+                }
+            }
+            filter {
+                includeGroupAndSubgroups('net.neoforged')
+            }
+        }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'configeditor'
+
+// Other Minecraft lines: ./gradlew build -Pmc=26.2 loads mc/26.2.properties
+// over gradle.properties and takes Mycel from its <version>-26.2 JitPack tag.
+// Without -Pmc the build targets gradle.properties' minecraft_version.
+def mc = startParameter.projectProperties.mc
+if (mc) {
+    def overrides = file("mc/${mc}.properties")
+    if (!overrides.isFile()) {
+        def known = file('mc').list()?.findAll { it.endsWith('.properties') }?.collect { it - '.properties' }
+        throw new GradleException("No mc/${mc}.properties; buildable Minecraft lines besides the default: ${known}")
+    }
+    def props = new Properties()
+    overrides.withInputStream { props.load(it) }
+    gradle.beforeProject { project ->
+        props.each { key, value -> project.ext.set(key, value) }
+        def mycel = project.property('mycel_coordinates').toString()
+        if (!mycel.endsWith("-${mc}")) {
+            project.ext.set('mycel_coordinates', "${mycel}-${mc}")
+        }
+    }
+    if (props.loaders) {
+        gradle.ext.loaders = props.loaders.split(',')*.trim()
+    }
+}
+// A Minecraft line can build only some loaders (loaders=fabric in mc/<line>.properties), for
+// pre-releases before NeoForge and Forge support them. Default: all three.
+def loaders = gradle.ext.has('loaders') ? gradle.ext.loaders : ['fabric', 'forge', 'neoforge']
+
+include('common')
+if ('fabric' in loaders) include('fabric')
+if ('forge' in loaders) include('forge')
+if ('neoforge' in loaders) include('neoforge')

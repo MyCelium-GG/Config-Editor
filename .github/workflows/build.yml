@@ -1,0 +1,39 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Every Minecraft line this repository builds: gradle.properties plus mc/*.properties.
+  lines:
+    runs-on: ubuntu-latest
+    outputs:
+      mc: ${{ steps.lines.outputs.mc }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: lines
+        env:
+          ALL_LINES: "true"
+        run: python3 .github/lines.py matrix
+
+  build:
+    needs: lines
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ${{ fromJSON(needs.lines.outputs.mc) }}
+    name: build ${{ matrix.mc || 'default' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: buildSrc matches the shared copy
+        uses: MyCelium-GG/MyCel-Lib/.github/actions/buildsrc-check@v1
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      # Only the loaders the line builds (loaders= in mc/<line>.properties).
+      - name: Build all loaders + tests
+        run: ./gradlew build --no-daemon ${{ matrix.mc && format('-Pmc={0}', matrix.mc) || '' }}

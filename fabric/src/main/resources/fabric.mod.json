@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${description}",
+  "authors": [
+    "${mod_author}"
+  ],
+  "license": "${license}",
+  "icon": "assets/${mod_id}/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "my.celium.org.configeditor.fabric.ConfigEditorFabric"
+    ],
+    "client": [
+      "my.celium.org.configeditor.fabric.ConfigEditorFabricClient"
+    ],
+    "modmenu": [
+      "my.celium.org.configeditor.fabric.ConfigEditorModMenu"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${fabric_minecraft}",
+    "java": ">=${java_version}"
+  },
+  "recommends": {
+    "mycel": ">=${mycel_version}"
+  },
+  "breaks": {
+    "mycel": "<${mycel_version}"
+  }
+}

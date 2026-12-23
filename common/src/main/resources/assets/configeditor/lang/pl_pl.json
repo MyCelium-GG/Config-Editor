@@ -1,0 +1,6 @@
+{
+  "key.configeditor.open": "Otwórz Config Editor",
+  "configeditor.title": "Config Editor",
+  "configeditor.missing_mycel.download": "[Pobierz Mycel]",
+  "configeditor.missing_mycel": "Brakuje Mycel. %s potrzebuje biblioteki Mycel i pozostaje wyłączony, dopóki nie zostanie zainstalowana."
+}

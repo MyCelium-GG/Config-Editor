@@ -1,0 +1,6 @@
+{
+  "key.configeditor.open": "Открыть Config Editor",
+  "configeditor.title": "Config Editor",
+  "configeditor.missing_mycel.download": "[Скачать Mycel]",
+  "configeditor.missing_mycel": "Mycel отсутствует. %s требуется библиотека Mycel; мод не работает, пока она не установлена."
+}

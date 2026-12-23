@@ -1,0 +1,6 @@
+{
+  "key.configeditor.open": "Config Editor を開く",
+  "configeditor.title": "Config Editor",
+  "configeditor.missing_mycel.download": "[Mycel をダウンロード]",
+  "configeditor.missing_mycel": "Mycel がありません。%s は Mycel ライブラリが必要で、導入されるまで動作しません。"
+}

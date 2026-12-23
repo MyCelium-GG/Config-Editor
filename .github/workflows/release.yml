@@ -1,0 +1,145 @@
+name: release
+
+# Cut a release by pushing a version tag (e.g. 1.0.0): builds the loader jars
+# for every Minecraft line (the default from gradle.properties plus one per
+# mc/*.properties, each with the loaders it lists, see .github/lines.py), uploads each line to CurseForge (project id and side in
+# gradle.properties, token in the CURSEFORGE_TOKEN secret) for
+# its game versions, and attaches all jars to one GitHub Release. Run it by
+# hand with an existing tag to (re)publish that version.
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to publish
+        required: true
+      curseforge:
+        description: Upload to CurseForge
+        type: boolean
+        default: true
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  # Nothing reaches players unless the versions agree and the mod starts on
+  # every loader and Minecraft line. A failed smoke job from a download hiccup:
+  # re-run the failed jobs and the release carries on.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: MyCelium-GG/MyCel-Lib/.github/actions/release-check@v1
+        with:
+          version: ${{ env.TAG }}
+
+  smoke:
+    needs: check
+    uses: ./.github/workflows/smoke.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+
+  publish:
+    needs: smoke
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lines the smoke run tested: "" (gradle.properties) plus mc/*.properties.
+        mc: ${{ fromJSON(needs.smoke.outputs.mc) }}
+    name: publish ${{ matrix.mc || 'default' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      # MC_LINE names the jars; MC_VERSIONS are the game versions they are
+      # published for (minecraft_versions, else minecraft_version); MC_LOADERS
+      # the loaders this line builds.
+      - name: Minecraft versions
+        run: python3 .github/lines.py line "${{ matrix.mc }}"
+      - name: Build loader jars
+        run: ./gradlew $(printf ':%s:build ' $MC_LOADERS) --no-daemon ${{ matrix.mc && format('-Pmc={0}', matrix.mc) || '' }}
+      - name: Jars for CurseForge
+        run: |
+          {
+            echo "CF_FILES<<CF_FILES_END"
+            for loader in $MC_LOADERS; do
+              echo "$loader=$loader/build/libs/configeditor-$loader-$MC_LINE-*.jar"
+            done
+            echo "CF_FILES_END"
+          } >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jars-${{ env.MC_LINE }}
+          path: |
+            fabric/build/libs/configeditor-fabric-${{ env.MC_LINE }}-*.jar
+            forge/build/libs/configeditor-forge-${{ env.MC_LINE }}-*.jar
+            neoforge/build/libs/configeditor-neoforge-${{ env.MC_LINE }}-*.jar
+          if-no-files-found: error
+      - name: Upload to CurseForge
+        if: ${{ github.event_name == 'push' || inputs.curseforge }}
+        uses: MyCelium-GG/MyCel-Lib/.github/actions/curseforge-upload@v1
+        with:
+          token: ${{ secrets.CURSEFORGE_TOKEN }}
+          name: Config Editor
+          version: ${{ env.TAG }}
+          minecraft-version: ${{ env.MC_VERSIONS }}
+          files: ${{ env.CF_FILES }}
+
+  github:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: jars-*
+          path: jars
+          merge-multiple: true
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$(python3 .github/lines.py notes) Pick the jar named for your loader and Minecraft. Requires Mycel and Java 25."
+          jars=$(find jars -name 'configeditor-*.jar' | grep -vE -- '-(sources|javadoc)\.jar$' | sort)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A release made by hand on GitHub (the tag was created there, e.g. from a phone)
+            # has no jars yet: fill it in. One that already has jars is left as it is.
+            if [ "$(gh release view "$TAG" --json assets -q '.assets | length')" != 0 ]; then
+              echo "GitHub Release $TAG already has files; leaving it as is."
+              exit 0
+            fi
+            gh release edit "$TAG" --title "Config Editor $TAG" --notes "$notes"
+            gh release upload "$TAG" $jars
+            exit 0
+          fi
+          gh release create "$TAG" --title "Config Editor $TAG" --notes "$notes" $jars
+
+  # Only for new tags: re-running an old release by hand must not announce it
+  # again. For a wave of releases (a new Minecraft line), set the organization
+  # variable ANNOUNCE_RELEASES to false and post one combined announcement:
+  #   gh variable set ANNOUNCE_RELEASES --org MyCelium-GG --body false
+  announce:
+    needs: github
+    if: ${{ github.event_name == 'push' && vars.ANNOUNCE_RELEASES != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Announce on Discord
+        uses: MyCelium-GG/MyCel-Lib/.github/actions/discord-announce@v1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          version: ${{ env.TAG }}
