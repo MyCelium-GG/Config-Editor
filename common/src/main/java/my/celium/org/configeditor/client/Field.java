@@ -2,6 +2,7 @@ package my.celium.org.configeditor.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
+import my.celium.org.configeditor.compat.Keys;
 import my.celium.org.configeditor.core.Pos;
 import my.celium.org.configeditor.core.TextBuffer;
 import my.celium.org.configeditor.core.Theme;
@@ -85,7 +86,7 @@ final class Field {
             text.paste(clip);
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_Z) {
+        if (ctrl && Keys.shortcut(e) == 'z') {
             if (shift) {
                 text.redo();
             } else {
@@ -93,7 +94,7 @@ final class Field {
             }
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_Y) {
+        if (ctrl && Keys.shortcut(e) == 'y') {
             text.redo();
             return true;
         }

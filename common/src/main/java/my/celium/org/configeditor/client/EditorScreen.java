@@ -13,6 +13,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import my.celium.org.Mycel;
 import my.celium.org.config.MycelConfig;
 import my.celium.org.configeditor.ConfigEditorMod;
+import my.celium.org.configeditor.compat.Keys;
 import my.celium.org.configeditor.ConfigEditorStats;
 import my.celium.org.configeditor.compat.CompatScreen;
 import my.celium.org.configeditor.core.Document;
@@ -2117,6 +2118,7 @@ public final class EditorScreen extends CompatScreen {
     public boolean keyPressed(KeyEvent event) {
         layout();
         int key = event.key();
+        int sc = Keys.shortcut(event);
         boolean ctrl = event.hasControlDown();
         boolean shift = event.hasShiftDown();
         boolean alt = event.hasAltDown();
@@ -2134,7 +2136,7 @@ public final class EditorScreen extends CompatScreen {
         }
         menu = Menu.NONE;
         // Shortcuts that work everywhere in the editor.
-        if (ctrl && key == InputConstants.KEY_S) {
+        if (ctrl && sc == 's') {
             if (shift) {
                 if (saveAll()) {
                     toast("All files saved.", t().ok());
@@ -2144,12 +2146,12 @@ public final class EditorScreen extends CompatScreen {
             }
             return true;
         }
-        if (ctrl && (key == InputConstants.KEY_P || key == InputConstants.KEY_E && !shift)) {
+        if (ctrl && (sc == 'p' || sc == 'e' && !shift)) {
             focus = Focus.FILTER;
             filter.text.selectAll();
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_W) {
+        if (ctrl && sc == 'w') {
             closeTab(activeIndex);
             return true;
         }
@@ -2159,15 +2161,15 @@ public final class EditorScreen extends CompatScreen {
             return true;
         }
         if (active() != null) {
-            if (ctrl && key == InputConstants.KEY_F) {
+            if (ctrl && sc == 'f') {
                 openFind(false);
                 return true;
             }
-            if (ctrl && (key == InputConstants.KEY_R || key == InputConstants.KEY_H)) {
+            if (ctrl && (sc == 'r' || sc == 'h')) {
                 openFind(true);
                 return true;
             }
-            if (ctrl && key == InputConstants.KEY_G) {
+            if (ctrl && sc == 'g') {
                 findOpen = false;
                 gotoOpen = true;
                 gotoLine.set("");
@@ -2321,6 +2323,7 @@ public final class EditorScreen extends CompatScreen {
         }
         TextBuffer b = tab.doc.buffer();
         int key = e.key();
+        int sc = Keys.shortcut(e);
         boolean moved = true;
         lastClick = System.currentTimeMillis();
         if (e.isSelectAll()) {
@@ -2348,29 +2351,29 @@ public final class EditorScreen extends CompatScreen {
             revealCaret();
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_Z) {
+        if (ctrl && sc == 'z') {
             if (shift ? b.redo() : b.undo()) {
                 revealCaret();
             }
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_Y) {
+        if (ctrl && sc == 'y') {
             if (b.redo()) {
                 revealCaret();
             }
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_D) {
+        if (ctrl && sc == 'd') {
             b.duplicate();
             revealCaret();
             return true;
         }
-        if (ctrl && shift && key == InputConstants.KEY_K) {
+        if (ctrl && shift && sc == 'k') {
             b.deleteLines();
             revealCaret();
             return true;
         }
-        if (ctrl && key == InputConstants.KEY_SLASH) {
+        if (ctrl && (sc == '/' || sc == '#')) {
             b.toggleComment(tab.doc.syntax().lineComment());
             return true;
         }

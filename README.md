@@ -7,7 +7,7 @@ Config Editor lets you open, change and save the config files of your mods and o
 ## What it does
 
 - **Browse every config.** The list on the left shows the config folder and every other folder of the game that holds text files, and nothing else. Type in the search box (or press Ctrl+P) to find a file anywhere, even in a world's serverconfig folder.
-- **Edit like in a code editor.** Undo and redo, find and replace, go to line, auto indent, closing brackets and quotes added for you, Ctrl+/ to comment a line, Alt+Up and Alt+Down to move lines, and the other shortcuts you know.
+- **Edit like in a code editor.** Undo and redo, find and replace, go to line, auto indent, closing brackets and quotes added for you, Ctrl+/ (Ctrl+# on German keyboards) to comment a line, Alt+Up and Alt+Down to move lines, and the other shortcuts you know.
 - **See mistakes as you type.** A missing comma in JSON, text without quotes in TOML, a tab in YAML: the editor puts a red wave under it, a mark next to the line number and on the scrollbar, and tells you in plain words what is wrong and how to fix it, like "Text values need quotes: "Hello world"".
 - **Change values with one click.** Hold Ctrl and click on true or false to flip it, or hold Ctrl and scroll over a number to change it.
 - **Pick your colors.** IntelliJ Darcula, IntelliJ Light, VS Code Dark+, VS Code Light+, One Dark, Monokai, Dracula, GitHub Dark and Solarized Light. Hover over a theme to see it before you pick it.

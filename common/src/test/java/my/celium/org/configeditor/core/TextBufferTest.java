@@ -254,4 +254,14 @@ class TextBufferTest {
         assertEquals("alpha\nbeta\ngamma", b.text());
         assertFalse(b.dirty());
     }
+
+    @Test
+    void commentWholeFileWhenFirstLineIsAComment() {
+        TextBuffer b = buffer("#head\n[general]\n\tenabled = true\n");
+        b.selectAll();
+        b.toggleComment("# ");
+        assertEquals("# #head\n# [general]\n# \tenabled = true\n", b.text());
+        b.toggleComment("# ");
+        assertEquals("#head\n[general]\n\tenabled = true\n", b.text());
+    }
 }
