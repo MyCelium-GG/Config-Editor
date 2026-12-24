@@ -90,7 +90,7 @@ jobs:
         uses: MyCelium-GG/MyCel-Lib/.github/actions/curseforge-upload@v1
         with:
           token: ${{ secrets.CURSEFORGE_TOKEN }}
-          name: Config Editor
+          name: Config Editor GG
           version: ${{ env.TAG }}
           minecraft-version: ${{ env.MC_VERSIONS }}
           files: ${{ env.CF_FILES }}
@@ -122,11 +122,11 @@ jobs:
               echo "GitHub Release $TAG already has files; leaving it as is."
               exit 0
             fi
-            gh release edit "$TAG" --title "Config Editor $TAG" --notes "$notes"
+            gh release edit "$TAG" --title "Config Editor GG $TAG" --notes "$notes"
             gh release upload "$TAG" $jars
             exit 0
           fi
-          gh release create "$TAG" --title "Config Editor $TAG" --notes "$notes" $jars
+          gh release create "$TAG" --title "Config Editor GG $TAG" --notes "$notes" $jars
 
   # Only for new tags: re-running an old release by hand must not announce it
   # again. For a wave of releases (a new Minecraft line), set the organization
