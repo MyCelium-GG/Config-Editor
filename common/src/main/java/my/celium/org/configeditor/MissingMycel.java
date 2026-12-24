@@ -20,7 +20,7 @@ import net.minecraft.network.chat.Style;
  * Mycel is not there. Only vanilla classes are used.
  */
 public final class MissingMycel {
-    static final String NAME = "Config Editor";
+    static final String NAME = "Config Editor GG";
     public static final String MYCEL_URL = "https://www.curseforge.com/minecraft/mc-mods/mycel";
 
     private static final int RED = 0xFF3B3B;

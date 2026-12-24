@@ -208,12 +208,25 @@ public final class Document {
                 "The line version:<number> is missing. The game can't read options.txt without it; undo to get it back.");
     }
 
+    /**
+     * More checks for some files (a mod's own settings), set by the game side. Gets the file and
+     * its lines, returns extra problems; must not throw.
+     */
+    public static volatile java.util.function.BiFunction<Path, List<String>, List<Problem>> extraCheck = (p, l) -> List.of();
+
     /** The problems, brought up to date with the text. */
     public List<Problem> problems() {
         if (checkedRevision != buffer.revision()) {
             checkedRevision = buffer.revision();
             try {
                 problems = buffer.lineCount() > 50_000 ? List.of() : syntax.check(buffer.lines());
+                List<Problem> extra = problems.isEmpty() || problems.stream().noneMatch(Problem::isError)
+                        ? extraCheck.apply(path, buffer.lines()) : List.of();
+                if (!extra.isEmpty()) {
+                    List<Problem> all = new java.util.ArrayList<>(problems);
+                    all.addAll(extra);
+                    problems = all;
+                }
                 if (path.getFileName() != null && path.getFileName().toString().equals("options.txt")) {
                     Problem version = optionsVersion(buffer.lines());
                     if (version != null) {

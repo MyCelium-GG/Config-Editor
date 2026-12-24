@@ -1,49 +1,75 @@
-# Config Editor
+![Config Editor GG](docs/img/page/title.png)
 
-![Config Editor icon](icon.png)
+<p align="center">
 
-Config Editor lets you open, change and save the config files of your mods and of Minecraft itself without leaving the game. Press F10 and a real code editor opens: the files of your game folder on the left, the file in tabs on the right, with line numbers, colors and a live check that points at mistakes before they break your config. It works for TOML, JSON, YAML, properties files and more, and you can pick the colors of IntelliJ IDEA, VS Code and other well-known editors.
+</p>
 
-## What it does
+<p align="center">
+  <a href="https://wiki.mycelium-gg.org/configeditor/"><img src="docs/img/page/b-wiki.png" alt="Wiki" height="45"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/mycel"><img src="docs/img/page/b-mycel.png" alt="Get Mycel" height="45"></a>
+</p>
 
-- **Browse every config.** The list on the left shows the config folder and every other folder of the game that holds text files, and nothing else. Type in the search box (or press Ctrl+P) to find a file anywhere, even in a world's serverconfig folder.
-- **Edit like in a code editor.** Undo and redo, find and replace, go to line, auto indent, closing brackets and quotes added for you, Ctrl+/ (Ctrl+# on German keyboards) to comment a line, Alt+Up and Alt+Down to move lines, and the other shortcuts you know.
-- **See mistakes as you type.** A missing comma in JSON, text without quotes in TOML, a tab in YAML: the editor puts a red wave under it, a mark next to the line number and on the scrollbar, and tells you in plain words what is wrong and how to fix it, like "Text values need quotes: "Hello world"".
-- **Change values with one click.** Hold Ctrl and click on true or false to flip it, or hold Ctrl and scroll over a number to change it.
-- **Pick your colors.** IntelliJ Darcula, IntelliJ Light, VS Code Dark+, VS Code Light+, One Dark, Monokai, Dracula, GitHub Dark and Solarized Light. Hover over a theme to see it before you pick it.
+![What it does](docs/img/page/h-what-it-does.png)
 
-## Saving safely
+Changing a mod's settings usually means closing the game, digging through the config folder and hoping you did not break the file. Config Editor GG puts a real code editor inside Minecraft. Press F10: your game's files on the left, the file in tabs on the right, with line numbers, colors and a live check that points at mistakes before they break anything.
 
-The editor never leaves a half-written config behind. Before it saves a file that still has mistakes, it asks. If a mod or another program changed the file while you edited it, it asks too. Every save keeps the line breaks, encoding and layout of the file as they were, and the last 10 versions of each file go into the configeditor/backups folder of your game, so nothing is ever lost.
+![Suggestions for every setting](docs/img/page/h-suggestions-for-every-setting.png)
 
-When you save options.txt, the game loads it right away. Configs of mods built on Mycel apply right away too. Many other mods read their config only when the game starts, so restart the game after changing those.
+Start typing and a list suggests what fits, like in IntelliJ. In the config of a mod that uses Mycel, like all of ours, it knows every setting: what it does, its default and which values it takes, and picking one fills in its name and default. Values like minecraft:diamond come with item icons, and in every other file it suggests the keys and values the file already uses. Ctrl+Space opens the list any time.
 
-## Formats
+![See mistakes as you type](docs/img/page/h-see-mistakes-as-you-type.png)
 
-TOML (Forge and NeoForge configs), JSON, JSON5, YAML, .properties and options.txt, INI, old Forge .cfg files, HOCON (.conf) and SNBT. Text files like .txt and .md open as plain text.
+A missing comma in JSON, text without quotes in TOML, a tab in YAML: the editor puts a red wave under it, a mark next to the line number and on the scrollbar, and tells you in plain words what is wrong and how to fix it. In a Mycel mod's config it also warns about names that are not settings and values the mod would not take. It knows TOML, JSON, JSON5, YAML, .properties and options.txt, INI, old Forge .cfg files, HOCON and SNBT.
 
-## Keyboard shortcuts
+![Pick your colors](docs/img/page/h-pick-your-colors.png)
 
-- Ctrl+S save, Ctrl+Shift+S save all, Ctrl+W close the tab
-- Ctrl+P search files, Ctrl+F find, Ctrl+R replace, Ctrl+G go to line
-- Ctrl+Z undo, Ctrl+Y redo, Ctrl+D duplicate, Ctrl+Shift+K delete the line
-- F2 or F8 jumps to the next mistake
+IntelliJ Dark, IntelliJ Light, IntelliJ Darcula (classic), VS Code Dark+, VS Code Light+, One Dark, Monokai, Dracula, GitHub Dark and Solarized Light. Hover over a theme to see it before you pick it.
 
-## Good to know
+![Quick changes](docs/img/page/h-quick-changes.png)
 
-- **Client only.** Install it on your own game. It edits files on your computer, never on a server.
-- **Loaders:** Fabric, NeoForge and Forge.
-- **Minecraft:** 26.1, 26.2, 26.3 and 26.4.
-- **Requires [Mycel](https://www.curseforge.com/minecraft/mc-mods/mycel).** Without Mycel the game still starts, the editor stays off, and a chat message tells you Mycel is missing, with a download link.
-- The key is F10 by default; change it in Options, Controls, Key Binds, Miscellaneous. You can also open the editor with the settings button of Config Editor in the mod list.
+- Hold Ctrl and click on true or false to flip it
+- Hold Ctrl and scroll over a number to change it
+- Ctrl+P finds any file, Ctrl+F finds text, Ctrl+S saves
 
-## Building
+![Saving safely](docs/img/page/h-saving-safely.png)
 
-```
-./gradlew build              # Minecraft 26.3 (default line)
-./gradlew build -Pmc=26.4    # another line, see mc/*.properties
-```
+Before it saves a file with mistakes, the editor asks. If something else changed the file meanwhile, it asks too. Line breaks and encoding stay as they were, and the last 10 versions of every file go into the configeditor/backups folder. Saving options.txt or a Mycel mod's config applies it right away.
 
-The editing logic (`common/src/main/java/my/celium/org/configeditor/core`) is plain Java with unit tests: `./gradlew :common:test`.
+![How to install](docs/img/page/h-how-to-install.png)
 
-MIT License.
+Put Config Editor GG and Mycel, the small library all our mods use, into your mods folder. On Fabric you also need Fabric API. It runs only in your own game, so it works on every server.
+
+- **Minecraft**: 26.1 to 26.4
+- **Loaders**: Fabric, Forge and NeoForge
+- **Java**: 25
+- **Languages**: English (the editor itself; the key name and the Mycel message come in 11 languages)
+
+![Settings](docs/img/page/h-settings.png)
+
+The settings are in `config/configeditor.json`. You can also change them in game: from the mod list, on Fabric with Mod Menu, or with `/mycel set configeditor`.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `theme` | `intellij_dark` | The editor's colors: `intellij_dark`, `intellij_light`, `darcula`, `vscode_dark`, `vscode_light`, `one_dark`, `monokai`, `dracula`, `github_dark` or `solarized_light`. |
+| `monospace` | `false` | Draw the text in the game's monospace font (Unifont), so columns line up like in a code editor. |
+| `tab_size` | `4` | Spaces one Tab adds (1 to 8), when the file does not show its own indent. |
+| `auto_close` | `true` | Typing an opening bracket or quote adds the closing one. |
+| `auto_complete` | `true` | Show suggestions while typing. Ctrl + Space shows them any time, even when this is off. |
+| `backups` | `true` | Keep the last 10 versions of every file you save, in the `configeditor/backups` folder of the game. |
+| `show_whitespace` | `false` | Show spaces and tabs as faint dots and arrows. |
+| `editor_scale` | `0` | Size of the editor: `0` picks one that fits a code editor (at most 3), `1` to `6` sets it like the GUI scale. |
+
+Every detail is on the wiki.
+
+<p align="center">
+  <a href="https://wiki.mycelium-gg.org/configeditor/"><img src="docs/img/page/b-wiki.png" alt="Wiki" height="45"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/mycel"><img src="docs/img/page/b-mycel.png" alt="Get Mycel" height="45"></a>
+</p>
+
+![More from MyCelium](docs/img/page/h-more-from-mycelium.png)
+
+<p align="center">
+  <a href="https://www.curseforge.com/minecraft/mc-mods/dark-mode"><img src="docs/img/page/b-dark-mode.png" alt="Dark Mode" height="45"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/f3-keybinds"><img src="docs/img/page/b-f3-keybinds.png" alt="F3 Keybinds" height="45"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/better-server-list"><img src="docs/img/page/b-better-server-list.png" alt="Better Server List" height="45"></a>
+</p>

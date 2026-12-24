@@ -21,6 +21,12 @@ import my.celium.org.configeditor.core.FileTree;
 import my.celium.org.configeditor.core.Pos;
 import my.celium.org.configeditor.core.QuickEdit;
 import my.celium.org.configeditor.core.TextBuffer;
+import my.celium.org.configeditor.core.complete.Completer;
+import my.celium.org.configeditor.core.complete.Completion;
+import my.celium.org.configeditor.core.complete.JsonScan;
+import my.celium.org.configeditor.core.complete.Schema;
+import my.celium.org.configeditor.core.complete.SchemaCheck;
+import my.celium.org.configeditor.core.complete.Suggestion;
 import my.celium.org.configeditor.core.Theme;
 import my.celium.org.configeditor.core.syntax.Highlighting;
 import my.celium.org.configeditor.core.syntax.Language;
@@ -35,6 +41,8 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * The editor: files on the left, open files as tabs, the text with line numbers, colors and live
@@ -72,6 +80,36 @@ public final class EditorScreen extends CompatScreen {
 
     private final Screen parent;
     private Theme theme;
+
+    // ---- suggestions popup ----
+    private static final int POP_ROW = 12;
+    private static final int POP_ROWS = 10;
+    private Completion popup;
+    private int popupSel;
+    private int popupTop;
+    private boolean popupExplicit;
+    private Tab popupTab;
+    private int popupRevision;
+    private int popX;
+    private int popY;
+    private int popW;
+    private int popH;
+    private int popRows;
+    private Document membersDoc;
+    private int membersRevision = -1;
+    private List<JsonScan.Member> members = List.of();
+
+    static {
+        // A mod's own config file is also checked against the settings the mod declared.
+        Document.extraCheck = (path, lines) -> {
+            try {
+                Schema schema = Schemas.forFile(path);
+                return schema == null ? List.of() : SchemaCheck.check(lines, schema);
+            } catch (RuntimeException e) {
+                return List.of();
+            }
+        };
+    }
     private Theme preview;
     private TextMetrics metrics;
     private float scale = 1;
@@ -179,6 +217,8 @@ public final class EditorScreen extends CompatScreen {
         }
         focus = active() != null ? Focus.EDITOR : Focus.TREE;
         checkDisk(true);
+        // Without this, 26.3+ (SDL) sends no typed characters to a screen without vanilla text boxes.
+        my.celium.org.configeditor.compat.TextInput.start(this);
     }
 
     @Override
@@ -637,6 +677,7 @@ public final class EditorScreen extends CompatScreen {
         drawEditor(gfx, th, mx, my);
         drawStatus(gfx, th, mx, my);
         gfx.nextStratum();
+        drawPopup(gfx, th, mx, my);
         drawMenu(gfx, th, mx, my);
         drawTooltip(gfx, th, mx, my);
         drawToast(gfx, th);
@@ -817,7 +858,9 @@ public final class EditorScreen extends CompatScreen {
 
     private void drawTabs(GuiGraphicsExtractor gfx, Theme th, double mx, double my) {
         int y = TOP;
-        gfx.fill(edX, y, vw, y + TABS, argb(th.panelAlt()));
+        // IntelliJ: tabs sit on the editor's own color and the open one is underlined.
+        boolean ij = th.intellij();
+        gfx.fill(edX, y, vw, y + TABS, argb(ij ? th.background() : th.panelAlt()));
         gfx.fill(edX, y + TABS - 1, vw, y + TABS, argb(th.border()));
         int x = edX - tabOffset();
         gfx.enableScissor(edX, y, vw, y + TABS);
@@ -828,7 +871,11 @@ public final class EditorScreen extends CompatScreen {
             boolean hover = my >= y && my < y + TABS && mx >= x && mx < x + w && dialog == null && menu == Menu.NONE;
             if (act) {
                 gfx.fill(x, y, x + w, y + TABS, argb(th.background()));
-                gfx.fill(x, y, x + w, y + 2, argb(th.accent()));
+                if (ij) {
+                    gfx.fill(x, y + TABS - 2, x + w, y + TABS, argb(th.accent()));
+                } else {
+                    gfx.fill(x, y, x + w, y + 2, argb(th.accent()));
+                }
             } else if (hover) {
                 gfx.fill(x, y, x + w, y + TABS - 1, argb(th.hover()));
             }
@@ -1204,7 +1251,7 @@ public final class EditorScreen extends CompatScreen {
         gfx.centeredText(font, "Pick a file on the left, or search with Ctrl+P.", cx, y + 14, argb(th.faint()));
         String[][] keys = {{"Ctrl+S", "Save"}, {"Ctrl+F / Ctrl+R", "Find / Replace"}, {"Ctrl+G", "Go to line"},
                 {"Ctrl+Z / Ctrl+Y", "Undo / Redo"}, {"Ctrl+/", "Comment line"}, {"Ctrl+D", "Duplicate line"},
-                {"Alt+Up / Down", "Move line"}, {"F2 / F8", "Next problem"}, {"Ctrl+Click", "Flip true / false"},
+                {"Alt+Up / Down", "Move line"}, {"F2 / F8", "Next problem"}, {"Ctrl+Space", "Suggestions"}, {"Ctrl+Click", "Flip true / false"},
                 {"Ctrl+Scroll", "Change a number"}};
         int ky = y + 36;
         for (String[] k : keys) {
@@ -1310,6 +1357,8 @@ public final class EditorScreen extends CompatScreen {
         actions.add(() -> toggle(ConfigEditorMod.whitespace));
         labels.add(check(ConfigEditorMod.autoClose.get()) + "Auto-close brackets and quotes");
         actions.add(() -> toggle(ConfigEditorMod.autoClose));
+        labels.add(check(ConfigEditorMod.autoComplete.get()) + "Suggestions while typing (Ctrl+Space)");
+        actions.add(() -> toggle(ConfigEditorMod.autoComplete));
         labels.add(check(ConfigEditorMod.backups.get()) + "Keep backups when saving");
         actions.add(() -> toggle(ConfigEditorMod.backups));
         labels.add("Tab size: " + ConfigEditorMod.tabSize.get());
@@ -1389,7 +1438,7 @@ public final class EditorScreen extends CompatScreen {
     }
 
     private void drawTooltip(GuiGraphicsExtractor gfx, Theme th, double mx, double my) {
-        if (dialog != null || menu != Menu.NONE || drag != Drag.NONE) {
+        if (dialog != null || menu != Menu.NONE || drag != Drag.NONE || overPopup(mx, my)) {
             return;
         }
         String tip = null;
@@ -1414,6 +1463,9 @@ public final class EditorScreen extends CompatScreen {
                         break;
                     }
                 }
+            }
+            if (tip == null && line < tab.doc.buffer().lineCount() && mx >= textX) {
+                tip = settingTip(tab.doc, line, metrics.col(tab.doc.buffer().line(line), (int) (mx - textX + tab.scrollX)));
             }
             if (tip == null && line < tab.doc.buffer().lineCount() && mx >= textX) {
                 String text = tab.doc.buffer().line(line);
@@ -1767,6 +1819,16 @@ public final class EditorScreen extends CompatScreen {
         int button = event.button();
         boolean left = button == InputConstants.MOUSE_BUTTON_LEFT;
         boolean middle = button == InputConstants.MOUSE_BUTTON_MIDDLE;
+        if (popup != null && dialog == null) {
+            if (overPopup(mx, my)) {
+                int row = (int) ((my - popY - 2) / POP_ROW);
+                if (left && row >= 0 && row < popRows) {
+                    acceptPopup(popupTop + row);
+                }
+                return true;
+            }
+            popup = null;
+        }
         if (dialog != null) {
             if (left) {
                 dialogClick(mx, my);
@@ -2106,6 +2168,12 @@ public final class EditorScreen extends CompatScreen {
         if (dialog != null || menu != Menu.NONE) {
             return true;
         }
+        if (overPopup(mx, my)) {
+            int n = popup.items().size();
+            popupTop = Math.max(0, Math.min(popupTop - (int) Math.signum(scrollY) * 2, n - popRows));
+            popupSel = Math.max(popupTop, Math.min(popupSel, popupTop + popRows - 1));
+            return true;
+        }
         if (mx < sideW) {
             int top = treeTop();
             int h = vh - STATUS - top;
@@ -2154,6 +2222,10 @@ public final class EditorScreen extends CompatScreen {
             return true;
         }
         menu = Menu.NONE;
+        if (popup != null && key == InputConstants.KEY_ESCAPE) {
+            popup = null;
+            return true;
+        }
         // Shortcuts that work everywhere in the editor.
         if (ctrl && sc == 's') {
             if (shift) {
@@ -2343,6 +2415,52 @@ public final class EditorScreen extends CompatScreen {
         int sc = Keys.shortcut(e);
         boolean moved = true;
         lastClick = System.currentTimeMillis();
+        if (ctrl && key == InputConstants.KEY_SPACE) {
+            refreshPopup(true);
+            if (popup == null) {
+                toast("No suggestions here.", t().faint());
+            }
+            return true;
+        }
+        if (modifierKey(key)) {
+            return true;
+        }
+        boolean hadPopup = popup != null;
+        boolean wasExplicit = popupExplicit;
+        if (popup != null && !ctrl && !alt) {
+            int n = popup.items().size();
+            if (key == InputConstants.KEY_DOWN) {
+                popupSel = (popupSel + 1) % n;
+                return true;
+            }
+            if (key == InputConstants.KEY_UP) {
+                popupSel = (popupSel - 1 + n) % n;
+                return true;
+            }
+            if (key == InputConstants.KEY_PAGEDOWN) {
+                popupSel = Math.min(n - 1, popupSel + POP_ROWS);
+                return true;
+            }
+            if (key == InputConstants.KEY_PAGEUP) {
+                popupSel = Math.max(0, popupSel - POP_ROWS);
+                return true;
+            }
+            if (!shift && (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_TAB)) {
+                acceptPopup(popupSel);
+                return true;
+            }
+        }
+        popup = null;
+        if (hadPopup && (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE)) {
+            if (key == InputConstants.KEY_BACKSPACE) {
+                b.deleteBackward(false);
+            } else {
+                b.deleteForward(false);
+            }
+            revealCaret();
+            refreshPopup(wasExplicit);
+            return true;
+        }
         if (e.isSelectAll()) {
             b.selectAll();
             return true;
@@ -2478,6 +2596,10 @@ public final class EditorScreen extends CompatScreen {
         if (cp < 0x20 || cp == 0x7F || dialog != null) {
             return true;
         }
+        if (cp == ' ' && minecraft.hasControlDown()) {
+            // Ctrl+Space opens suggestions; it must not type a space too.
+            return true;
+        }
         String s = new String(Character.toChars(cp));
         switch (focus) {
             case FILTER -> filter.type(s);
@@ -2493,9 +2615,334 @@ public final class EditorScreen extends CompatScreen {
                 filter.set("");
                 filter.type(s);
             }
-            case EDITOR -> typeInEditor(s);
+            case EDITOR -> {
+                typeInEditor(s);
+                afterTyped(cp);
+            }
         }
         return true;
+    }
+
+    // ---- suggestions ----
+
+    private static boolean modifierKey(int key) {
+        return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
+                || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
+                || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT;
+    }
+
+    private void afterTyped(int cp) {
+        Tab tab = activeTab();
+        if (tab == null) {
+            return;
+        }
+        boolean word = Character.isLetterOrDigit(cp) || "_:#.-/".indexOf(cp) >= 0;
+        boolean quote = (cp == '"' || cp == '\'') && openedQuote(tab.doc.buffer(), (char) cp);
+        boolean open = popup != null;
+        if (!word && !quote) {
+            popup = null;
+            return;
+        }
+        if (open) {
+            refreshPopup(popupExplicit || quote);
+        } else if (ConfigEditorMod.autoComplete.get()) {
+            refreshPopup(quote);
+        }
+    }
+
+    /** The quote just typed starts a string (and is not the one closing it). */
+    private static boolean openedQuote(TextBuffer b, char q) {
+        String line = b.line(b.caret().line());
+        int col = b.caret().col();
+        if (col < 1 || line.charAt(col - 1) != q) {
+            return false;
+        }
+        int count = 0;
+        for (int i = 0; i < col - 1; i++) {
+            if (line.charAt(i) == '\\') {
+                i++;
+            } else if (line.charAt(i) == q) {
+                count++;
+            }
+        }
+        return count % 2 == 0;
+    }
+
+    private void refreshPopup(boolean explicit) {
+        Tab tab = activeTab();
+        popup = null;
+        if (tab == null || focus != Focus.EDITOR || tab.doc.buffer().hasSelection()) {
+            return;
+        }
+        Document doc = tab.doc;
+        TextBuffer b = doc.buffer();
+        try {
+            popup = Completer.complete(b.lines(), b.caret(), doc.language(), Schemas.forFile(doc.path()), GameIds.get(), explicit);
+        } catch (RuntimeException e) {
+            popup = null;
+        }
+        popupExplicit = explicit;
+        popupTab = tab;
+        popupRevision = b.revision();
+        popupSel = 0;
+        popupTop = 0;
+    }
+
+    private void acceptPopup(int index) {
+        Completion c = popup;
+        Tab tab = activeTab();
+        popup = null;
+        if (c == null || tab == null || index < 0 || index >= c.items().size()) {
+            return;
+        }
+        Suggestion s = c.items().get(index);
+        TextBuffer b = tab.doc.buffer();
+        String line = b.line(c.line());
+        int start = Math.min(c.start(), line.length());
+        int end = Math.min(c.end(), line.length());
+        Pos from = new Pos(c.line(), start);
+        Pos replaceFrom = from;
+        String lead = "";
+        if (c.commaAt() != null) {
+            lead = "," + b.textBetween(c.commaAt(), from);
+            replaceFrom = c.commaAt();
+        }
+        b.replace(replaceFrom, new Pos(c.line(), end), lead + s.insert() + (c.commaAfter() ? "," : ""), TextBuffer.Kind.OTHER);
+        int shift = c.commaAt() != null && c.commaAt().line() == c.line() ? 1 : 0;
+        int col = start + shift + s.insert().length() - s.caretBack();
+        Pos caret = new Pos(c.line(), col);
+        if (s.select() > 0) {
+            b.select(new Pos(c.line(), col - s.select()), caret);
+        } else {
+            b.setCaret(caret, false);
+        }
+        revealCaret();
+        if (s.reopen()) {
+            refreshPopup(true);
+        }
+    }
+
+    private boolean overPopup(double mx, double my) {
+        return popup != null && mx >= popX && mx < popX + popW && my >= popY && my < popY + popH;
+    }
+
+    private List<JsonScan.Member> membersOf(Document doc) {
+        if (doc != membersDoc || doc.buffer().revision() != membersRevision) {
+            try {
+                members = JsonScan.members(doc.buffer().lines());
+            } catch (RuntimeException e) {
+                members = List.of();
+            }
+            membersDoc = doc;
+            membersRevision = doc.buffer().revision();
+        }
+        return members;
+    }
+
+    /** The help for the setting whose name is under the mouse, in a mod's own config file. */
+    private String settingTip(Document doc, int line, int col) {
+        if (doc.language() != Language.JSON && doc.language() != Language.JSON5) {
+            return null;
+        }
+        Schema schema = Schemas.forFile(doc.path());
+        if (schema == null) {
+            return null;
+        }
+        for (JsonScan.Member m : membersOf(doc)) {
+            if (m.line() == line && !m.item() && col >= m.keyStart() && col < m.keyEnd() && m.path().size() <= 1) {
+                my.celium.org.configeditor.core.complete.Field f = schema.find(m.path().isEmpty() ? "" : m.path().get(0), m.key());
+                return f == null ? null : schema.name() + ": " + f.path() + "\n" + Completer.doc(f);
+            }
+        }
+        return null;
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
+        int g = (int) (((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
+        int bl = (int) ((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
+        return r << 16 | g << 8 | bl;
+    }
+
+    private void drawPopup(GuiGraphicsExtractor gfx, Theme th, double mx, double my) {
+        Tab tab = activeTab();
+        if (popup == null) {
+            return;
+        }
+        if (tab == null || tab != popupTab || tab.doc.buffer().revision() != popupRevision || focus != Focus.EDITOR
+                || dialog != null || menu != Menu.NONE) {
+            popup = null;
+            return;
+        }
+        Completion c = popup;
+        List<Suggestion> items = c.items();
+        int n = items.size();
+        popRows = Math.min(POP_ROWS, n);
+        popupSel = Math.max(0, Math.min(popupSel, n - 1));
+        if (popupSel < popupTop) {
+            popupTop = popupSel;
+        } else if (popupSel >= popupTop + popRows) {
+            popupTop = popupSel - popRows + 1;
+        }
+        popupTop = Math.max(0, Math.min(popupTop, n - popRows));
+        int w = 150;
+        for (int i = 0; i < Math.min(n, 60); i++) {
+            Suggestion s = items.get(i);
+            w = Math.max(w, 17 + font.width(s.label()) + 14 + font.width(s.detail()) + 8);
+        }
+        w = Math.min(w, Math.max(150, Math.min(340, vw - edX - 8)));
+        int footer = 11;
+        int h = popRows * POP_ROW + 4 + footer;
+        String text = tab.doc.buffer().line(Math.min(c.line(), tab.doc.buffer().lineCount() - 1));
+        int lh = lh();
+        int lineTop = textTop + c.line() * lh - (int) tab.scrollY;
+        int x = textX - (int) tab.scrollX + metrics.x(text, Math.min(c.start(), text.length())) - 17;
+        int y = lineTop + lh + 1;
+        if (y + h > vh - STATUS && lineTop - h - 1 >= TOP) {
+            y = lineTop - h - 1;
+        }
+        x = Math.max(edX + 2, Math.min(x, vw - w - 2));
+        popX = x;
+        popY = y;
+        popW = w;
+        popH = h;
+        box(gfx, th, x, y, w, h);
+        int hitColor = th.dark() ? mix(th.accent(), 0xFFFFFF, 0.35f) : th.accent();
+        for (int r = 0; r < popRows; r++) {
+            int i = popupTop + r;
+            Suggestion s = items.get(i);
+            int ry = y + 2 + r * POP_ROW;
+            boolean hover = mx >= x && mx < x + w && my >= ry && my < ry + POP_ROW;
+            if (i == popupSel) {
+                gfx.fill(x + 1, ry, x + w - 1, ry + POP_ROW, argb(th.selection()));
+            } else if (hover) {
+                gfx.fill(x + 1, ry, x + w - 1, ry + POP_ROW, argb(th.hover()));
+            }
+            drawBadge(gfx, th, s, x + 4, ry + 1);
+            int lx = x + 17;
+            int room = w - 17 - 8 - (n > popRows ? 4 : 0);
+            String label = s.label();
+            if (font.width(label) > room) {
+                label = font.plainSubstrByWidth(label, room - font.width("...")) + "...";
+                gfx.text(font, label, lx, ry + 2, argb(th.foreground()), false);
+            } else {
+                boolean[] hit = new boolean[label.length()];
+                for (int k : s.hits()) {
+                    if (k >= 0 && k < hit.length) {
+                        hit[k] = true;
+                    }
+                }
+                int cx = lx;
+                int a = 0;
+                while (a < label.length()) {
+                    int z = a;
+                    while (z < label.length() && hit[z] == hit[a]) {
+                        z++;
+                    }
+                    String part = label.substring(a, z);
+                    gfx.text(font, part, cx, ry + 2, argb(hit[a] ? hitColor : th.foreground()), false);
+                    cx += font.width(part);
+                    a = z;
+                }
+            }
+            String detail = s.detail();
+            int dw = font.width(detail);
+            int dx = x + w - 6 - dw - (n > popRows ? 4 : 0);
+            if (!detail.isEmpty() && dx > lx + font.width(label) + 10) {
+                gfx.text(font, detail, dx, ry + 2, argb(th.faint()), false);
+            }
+        }
+        if (n > popRows) {
+            int trackH = popRows * POP_ROW;
+            int barH = Math.max(6, trackH * popRows / n);
+            int barY = y + 2 + (trackH - barH) * popupTop / Math.max(1, n - popRows);
+            gfx.fill(x + w - 4, barY, x + w - 2, barY + barH, argb(th.faint()));
+        }
+        gfx.fill(x + 1, y + h - footer - 1, x + w - 1, y + h - footer, argb(th.border()));
+        String hint = "Enter or Tab to insert, Esc to close";
+        if (font.width(hint) > w - 8) {
+            hint = "Enter: insert, Esc: close";
+        }
+        gfx.text(font, hint, x + 4, y + h - footer + 1, argb(th.faint()), false);
+        Suggestion sel = items.get(popupSel);
+        if (!sel.doc().isEmpty()) {
+            drawDoc(gfx, th, sel.doc(), x, y, w, h);
+        }
+    }
+
+    private void drawBadge(GuiGraphicsExtractor gfx, Theme th, Suggestion s, int x, int y) {
+        if (s.icon() instanceof Item item) {
+            gfx.pose().pushMatrix();
+            gfx.pose().translate(x - 1, y - 1);
+            gfx.pose().scale(0.75f, 0.75f);
+            gfx.item(new ItemStack(item), 0, 0);
+            gfx.pose().popMatrix();
+            return;
+        }
+        int color;
+        String letter;
+        switch (s.kind()) {
+            case SETTING -> {
+                color = th.color(TokenType.KEY);
+                letter = "s";
+            }
+            case CATEGORY -> {
+                color = th.color(TokenType.SECTION);
+                letter = "g";
+            }
+            case VALUE -> {
+                color = th.color(TokenType.KEYWORD);
+                letter = "v";
+            }
+            case ID -> {
+                color = th.color(TokenType.STRING);
+                letter = "#";
+            }
+            case KEY -> {
+                color = th.color(TokenType.KEY);
+                letter = "k";
+            }
+            default -> {
+                color = th.faint();
+                letter = "w";
+            }
+        }
+        gfx.fill(x, y, x + 10, y + 10, argb(color));
+        gfx.centeredText(font, letter, x + 5, y + 1, argb(th.background()));
+    }
+
+    /** The help next to the popup: beside it if there is room, else below it. */
+    private void drawDoc(GuiGraphicsExtractor gfx, Theme th, String doc, int x, int y, int w, int h) {
+        int dw = 190;
+        int dx = x + w + 2;
+        int dy = y;
+        if (dx + dw > vw - 2) {
+            dx = x - dw - 2;
+            if (dx < edX) {
+                dx = x;
+                dy = y + h + 2;
+            }
+        }
+        List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
+        List<Boolean> first = new ArrayList<>();
+        boolean intro = true;
+        for (String part : doc.split("\n", -1)) {
+            if (part.isEmpty()) {
+                intro = false;
+                lines.add(net.minecraft.util.FormattedCharSequence.EMPTY);
+                first.add(false);
+                continue;
+            }
+            for (var l : font.split(Component.literal(part), dw - 8)) {
+                lines.add(l);
+                first.add(intro);
+            }
+        }
+        int dh = lines.size() * 10 + 6;
+        box(gfx, th, dx, dy, dw, dh);
+        for (int i = 0; i < lines.size(); i++) {
+            gfx.text(font, lines.get(i), dx + 4, dy + 4 + i * 10, argb(first.get(i) ? th.foreground() : th.panelText()), false);
+        }
     }
 
     private void typeInEditor(String s) {
@@ -2547,6 +2994,7 @@ public final class EditorScreen extends CompatScreen {
     @Override
     public void removed() {
         preview = null;
+        my.celium.org.configeditor.compat.TextInput.stop(this);
     }
 
     /** Lets {@code font} be used by helpers; it is a protected field. */

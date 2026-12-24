@@ -16,6 +16,11 @@ public record Theme(String id, String name, boolean dark,
                     int panel, int panelAlt, int border, int panelText, int faint, int accent, int hover,
                     int error, int warning, int ok, Map<TokenType, Integer> tokens) {
 
+    /** The IntelliJ themes draw tabs like IntelliJ (underlined) instead of like VS Code. */
+    public boolean intellij() {
+        return id.startsWith("intellij") || id.equals("darcula");
+    }
+
     public int color(TokenType type) {
         return tokens.getOrDefault(type, foreground);
     }
@@ -36,21 +41,35 @@ public record Theme(String id, String name, boolean dark,
         return m;
     }
 
-    /** IntelliJ IDEA's dark default. */
-    public static final Theme DARCULA = new Theme("darcula", "IntelliJ Darcula", true,
+    /**
+     * IntelliJ IDEA's dark default since 2025.3 ("Islands Dark"). Colors from JetBrains'
+     * IslandSchemeDark.xml and ManyIslandsDark.theme.json in intellij-community.
+     */
+    public static final Theme INTELLIJ_DARK = new Theme("intellij_dark", "IntelliJ Dark", true,
+            0x191A1C, 0xBCBEC4, 0x191A1C, 0x4B5059, 0xA1A3AB,
+            0x1F2024, 0x214283, 0xCED0D6, 0x114957, 0x43454A,
+            0x191A1C, 0x26282C, 0x26282C, 0xD1D3D9, 0x73767C, 0x3871E1, 0x2E2F31,
+            0xFA6675, 0xF2C55C, 0x6DB083,
+            map(0xBCBEC4, 0xC77DBB, 0x6AAB73, 0x2AACB8, 0xCF8E6D, 0x7A7E85, 0xBCBEC4, 0xCF8E6D, 0xCF8E6D, 0xF75464));
+
+    /**
+     * IntelliJ IDEA's light default ("Islands Light"). Colors from JetBrains' expUI_lightScheme.xml
+     * and ManyIslandsLight.theme.json in intellij-community.
+     */
+    public static final Theme INTELLIJ_LIGHT = new Theme("intellij_light", "IntelliJ Light", false,
+            0xFFFFFF, 0x080808, 0xFFFFFF, 0xAEB3C2, 0x767A8A,
+            0xF5F8FE, 0xA6D2FF, 0x000000, 0xFCD47E, 0x93D9D9,
+            0xFFFFFF, 0xE9EAEE, 0xE9EAEE, 0x000000, 0x73767C, 0x3871E1, 0xEDEDED,
+            0xE55757, 0xC29E4A, 0x5FB865,
+            map(0x080808, 0x871094, 0x067D17, 0x1750EB, 0x0033B3, 0x8C8C8C, 0x080808, 0x0033B3, 0x0037A6, 0xF50000));
+
+    /** IntelliJ IDEA's old dark default (Darcula, before the New UI). */
+    public static final Theme DARCULA = new Theme("darcula", "IntelliJ Darcula (classic)", true,
             0x2B2B2B, 0xA9B7C6, 0x313335, 0x606366, 0xA4A3A3,
             0x323232, 0x214283, 0xBBBBBB, 0x32593D, 0x3B514D,
             0x3C3F41, 0x313335, 0x323232, 0xBBBBBB, 0x787878, 0x4A88C7, 0x4B4D4F,
             0xFF6B68, 0xBE9117, 0x499C54,
             map(0xA9B7C6, 0x9876AA, 0x6A8759, 0x6897BB, 0xCC7832, 0x808080, 0xA9B7C6, 0xCC7832, 0xCC7832, 0xBC3F3C));
-
-    /** IntelliJ IDEA's light default. */
-    public static final Theme INTELLIJ_LIGHT = new Theme("intellij_light", "IntelliJ Light", false,
-            0xFFFFFF, 0x080808, 0xFFFFFF, 0xADADAD, 0x767676,
-            0xFCFAED, 0xA6D2FF, 0x000000, 0xEDEBFC, 0x93D9D9,
-            0xF7F8FA, 0xEBECF0, 0xDFE1E5, 0x000000, 0x818594, 0x3574F0, 0xDFE1E5,
-            0xE55757, 0xC29E4A, 0x5FB865,
-            map(0x080808, 0x871094, 0x067D17, 0x1750EB, 0x0033B3, 0x8C8C8C, 0x080808, 0x0033B3, 0x0037A6, 0xF50000));
 
     /** Visual Studio Code's dark default (Dark+ / Dark Modern). */
     public static final Theme VSCODE_DARK = new Theme("vscode_dark", "VS Code Dark+", true,
@@ -108,7 +127,7 @@ public record Theme(String id, String name, boolean dark,
             0xDC322F, 0xB58900, 0x859900,
             map(0x657B83, 0x268BD2, 0x2AA198, 0xD33682, 0x859900, 0x93A1A1, 0x657B83, 0xCB4B16, 0xCB4B16, 0xDC322F));
 
-    public static final List<Theme> ALL = List.of(DARCULA, INTELLIJ_LIGHT, VSCODE_DARK, VSCODE_LIGHT, ONE_DARK, MONOKAI,
+    public static final List<Theme> ALL = List.of(INTELLIJ_DARK, INTELLIJ_LIGHT, DARCULA, VSCODE_DARK, VSCODE_LIGHT, ONE_DARK, MONOKAI,
             DRACULA, GITHUB_DARK, SOLARIZED_LIGHT);
 
     public static Theme byId(String id) {
@@ -117,7 +136,7 @@ public record Theme(String id, String name, boolean dark,
                 return theme;
             }
         }
-        return DARCULA;
+        return INTELLIJ_DARK;
     }
 
     /** The next theme in the list, for a quick "cycle themes" click. */
